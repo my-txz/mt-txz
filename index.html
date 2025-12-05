@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft风格3D游戏</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: Arial, sans-serif;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            z-index: 100;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border: 2px solid white;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        #inventory {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            z-index: 100;
+        }
+        
+        .inventory-slot {
+            width: 50px;
+            height: 50px;
+            border: 2px solid #555;
+            margin: 0 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            background-color: #333;
+        }
+        
+        .inventory-slot.selected {
+            border-color: #fff;
+            background-color: #555;
+        }
+        
+        .block-preview {
+            width: 30px;
+            height: 30px;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 80px;
+            left: 10px;
+            color: white;
+            z-index: 100;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="ui">
+            <div>位置: <span id="position">0, 0, 0</span></div>
+            <div>方块: <span id="blockCount">0</span></div>
+        </div>
+        <div id="crosshair"></div>
+        <div id="inventory">
+            <div class="inventory-slot selected" data-block="grass">
+                <div class="block-preview" style="background-color: #4CAF50;"></div>
+            </div>
+            <div class="inventory-slot" data-block="dirt">
+                <div class="block-preview" style="background-color: #795548;"></div>
+            </div>
+            <div class="inventory-slot" data-block="stone">
+                <div class="block-preview" style="background-color: #9E9E9E;"></div>
+            </div>
+            <div class="inventory-slot" data-block="wood">
+                <div class="block-preview" style="background-color: #8B4513;"></div>
+            </div>
+            <div class="inventory-slot" data-block="leaves">
+                <div class="block-preview" style="background-color: #2E8B57;"></div>
+            </div>
+        </div>
+        <div id="controls">
+            <div>WASD: 移动</div>
+            <div>空格: 跳跃</div>
+            <div>鼠标: 视角控制</div>
+            <div>左键: 破坏方块</div>
+            <div>右键: 放置方块</div>
+            <div>数字键1-5: 选择方块</div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
