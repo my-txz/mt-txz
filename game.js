@@ -17,6 +17,15 @@ class MinecraftGame {
         this.mouse = new THREE.Vector2();
         this.selectedBlock = null;
         
+        // 视角相关
+        this.firstPerson = true; // 默认第一人称
+        this.thirdPersonOffset = new THREE.Vector3(0, 2, 5); // 第三人称视角偏移
+        
+        // 建筑物和NPC
+        this.buildings = [];
+        this.npcs = [];
+        this.trees = [];
+        
         // 初始化游戏
         this.init();
     }
@@ -56,8 +65,8 @@ class MinecraftGame {
     
     createInitialWorld() {
         // 创建地面
-        for (let x = -10; x <= 10; x++) {
-            for (let z = -10; z <= 10; z++) {
+        for (let x = -20; x <= 20; x++) {
+            for (let z = -20; z <= 20; z++) {
                 if (Math.abs(x) < 8 && Math.abs(z) < 8) {
                     // 中心区域放置草地方块
                     this.addBlock(x, 0, z, 'grass');
@@ -68,23 +77,41 @@ class MinecraftGame {
             }
         }
         
-        // 添加一些结构
-        this.addBlock(2, 1, 2, 'stone');
-        this.addBlock(2, 2, 2, 'stone');
-        this.addBlock(2, 3, 2, 'wood');
+        // 生成多个建筑物
+        this.generateBuilding(-8, 1, -8, 6, 4, 6);
+        this.generateBuilding(10, 1, 10, 8, 5, 8);
+        this.generateBuilding(-15, 1, 5, 7, 6, 5);
         
-        this.addBlock(-2, 1, -2, 'wood');
-        this.addBlock(-2, 2, -2, 'leaves');
-        this.addBlock(-1, 2, -2, 'leaves');
-        this.addBlock(-3, 2, -2, 'leaves');
-        this.addBlock(-2, 2, -1, 'leaves');
-        this.addBlock(-2, 2, -3, 'leaves');
+        // 生成多个树木
+        for (let i = 0; i < 15; i++) {
+            const x = Math.floor(Math.random() * 30 - 15);
+            const z = Math.floor(Math.random() * 30 - 15);
+            // 确保不在建筑物上生成树木
+            let validPosition = true;
+            for (const building of this.buildings) {
+                if (x >= building.position.x - 1 && x <= building.position.x + building.size.width + 1 &&
+                    z >= building.position.z - 1 && z <= building.position.z + building.size.depth + 1) {
+                    validPosition = false;
+                    break;
+                }
+            }
+            if (validPosition && Math.abs(x) > 5 && Math.abs(z) > 5) { // 避免在中心区域生成
+                this.generateTree(x, 0, z);
+            }
+        }
         
-        // 添加一些随机方块
+        // 生成NPC
+        this.generateNPC(-5, 1, -5, 'Steve');
+        this.generateNPC(5, 1, 5, 'Alex');
+        this.generateNPC(0, 1, 8, 'Villager');
+        this.generateNPC(-12, 1, 12, 'Guard');
+        this.generateNPC(12, 1, -12, 'Merchant');
+        
+        // 添加一些装饰方块
         for (let i = 0; i < 20; i++) {
-            const x = Math.floor(Math.random() * 20 - 10);
+            const x = Math.floor(Math.random() * 30 - 15);
             const y = 1;
-            const z = Math.floor(Math.random() * 20 - 10);
+            const z = Math.floor(Math.random() * 30 - 15);
             const types = ['dirt', 'stone', 'wood', 'leaves'];
             const type = types[Math.floor(Math.random() * types.length)];
             this.addBlock(x, y, z, type);
@@ -203,6 +230,10 @@ class MinecraftGame {
                     this.isJumping = true;
                 }
                 break;
+            case 'Tab':
+                event.preventDefault(); // 防止Tab键默认行为
+                this.toggleCameraView();
+                break;
             case 'Digit1':
                 this.selectInventorySlot(0);
                 break;
@@ -314,6 +345,230 @@ class MinecraftGame {
         });
     }
     
+    toggleCameraView() {
+        this.firstPerson = !this.firstPerson;
+        
+        if (this.firstPerson) {
+            // 切换到第一人称：重置相机位置到玩家位置
+            // 第一人称视角下，相机位置就是玩家位置
+            // 不需要额外调整
+            document.getElementById('cameraMode').textContent = '视角: 第一人称';
+        } else {
+            // 切换到第三人称：将相机放置在玩家后方
+            // 计算玩家前方方向
+            const direction = new THREE.Vector3();
+            this.camera.getWorldDirection(direction);
+            
+            // 将相机放置在角色后方
+            this.thirdPersonCameraPosition = this.camera.position.clone().sub(direction.multiplyScalar(5)).add(new THREE.Vector3(0, 2, 0));
+            document.getElementById('cameraMode').textContent = '视角: 第三人称';
+        }
+    }
+    
+    updateThirdPersonCamera() {
+        if (!this.firstPerson) {
+            // 计算玩家前方方向
+            const direction = new THREE.Vector3();
+            this.camera.getWorldDirection(direction);
+            
+            // 计算第三人称相机的目标位置（在玩家后方）
+            const targetPosition = new THREE.Vector3();
+            targetPosition.copy(this.camera.position);
+            targetPosition.sub(direction.multiplyScalar(5));
+            targetPosition.add(new THREE.Vector3(0, 2, 0));
+            
+            // 平滑过渡到目标位置
+            this.camera.position.x += (targetPosition.x - this.camera.position.x) * 0.1;
+            this.camera.position.y += (targetPosition.y - this.camera.position.y) * 0.1;
+            this.camera.position.z += (targetPosition.z - this.camera.position.z) * 0.1;
+            
+            // 让相机看向玩家位置
+            const lookAtPosition = new THREE.Vector3();
+            lookAtPosition.copy(this.camera.position);
+            lookAtPosition.add(direction.multiplyScalar(10));
+            this.camera.lookAt(lookAtPosition);
+        }
+    }
+    
+    updateNPCs() {
+        // 更新NPC的行为
+        for (const npc of this.npcs) {
+            // 随机决定NPC是否开始移动
+            if (!npc.moving && Math.random() < 0.01) { // 1%的概率开始移动
+                // 生成一个新的目标位置，距离当前位置2-10个单位
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 2 + Math.random() * 8;
+                
+                npc.targetPosition = {
+                    x: npc.position.x + Math.cos(angle) * distance,
+                    y: npc.position.y,
+                    z: npc.position.z + Math.sin(angle) * distance
+                };
+                
+                npc.moving = true;
+            }
+            
+            // 如果NPC正在移动，使其朝目标位置移动
+            if (npc.moving) {
+                const dx = npc.targetPosition.x - npc.group.children[0].position.x;
+                const dz = npc.targetPosition.z - npc.group.children[0].position.z;
+                const distance = Math.sqrt(dx * dx + dz * dz);
+                
+                if (distance < 0.1) {
+                    // 到达目标位置
+                    npc.moving = false;
+                    npc.position.x = npc.targetPosition.x;
+                    npc.position.z = npc.targetPosition.z;
+                } else {
+                    // 移动NPC
+                    const speed = 0.02;
+                    npc.group.children[0].position.x += (dx / distance) * speed; // 身体
+                    npc.group.children[1].position.x += (dx / distance) * speed; // 头部
+                    npc.group.children[2].position.x += (dx / distance) * speed; // 标签
+                    npc.group.children[0].position.z += (dz / distance) * speed; // 身体
+                    npc.group.children[1].position.z += (dz / distance) * speed; // 头部
+                    npc.group.children[2].position.z += (dz / distance) * speed; // 标签
+                }
+            }
+        }
+    }
+    
+    generateBuilding(x, y, z, width = 5, height = 5, depth = 5) {
+        // 生成一个简单的建筑
+        const buildingBlocks = [];
+        
+        // 建筑底部
+        for (let i = 0; i < width; i++) {
+            for (let k = 0; k < depth; k++) {
+                this.addBlock(x + i, y, z + k, 'stone');
+                buildingBlocks.push({x: x + i, y: y, z: z + k});
+            }
+        }
+        
+        // 建筑墙体
+        for (let j = 1; j < height; j++) {
+            // 四面墙
+            for (let i = 0; i < width; i++) {
+                this.addBlock(x + i, y + j, z, 'wood'); // 前墙
+                this.addBlock(x + i, y + j, z + depth - 1, 'wood'); // 后墙
+                buildingBlocks.push({x: x + i, y: y + j, z: z});
+                buildingBlocks.push({x: x + i, y: y + j, z: z + depth - 1});
+            }
+            
+            for (let k = 1; k < depth - 1; k++) {
+                this.addBlock(x, y + j, z + k, 'wood'); // 左墙
+                this.addBlock(x + width - 1, y + j, z + k, 'wood'); // 右墙
+                buildingBlocks.push({x: x, y: y + j, z: z + k});
+                buildingBlocks.push({x: x + width - 1, y: y + j, z: z + k});
+            }
+        }
+        
+        // 建筑顶部
+        for (let i = 0; i < width; i++) {
+            for (let k = 0; k < depth; k++) {
+                this.addBlock(x + i, y + height, z + k, 'wood');
+                buildingBlocks.push({x: x + i, y: y + height, z: z + k});
+            }
+        }
+        
+        // 添加门
+        this.addBlock(x + Math.floor(width/2), y + 1, z, 'dirt');
+        
+        this.buildings.push({
+            position: {x: x, y: y, z: z},
+            size: {width: width, height: height, depth: depth},
+            blocks: buildingBlocks
+        });
+    }
+    
+    generateTree(x, y, z) {
+        // 生成一个简单的树
+        const treeHeight = 4 + Math.floor(Math.random() * 3); // 树干高度3-5
+        
+        // 树干
+        for (let i = 0; i < treeHeight; i++) {
+            this.addBlock(x, y + i + 1, z, 'wood');
+        }
+        
+        // 树叶
+        const leafStart = y + treeHeight;
+        
+        // 第一层树叶
+        for (let i = -2; i <= 2; i++) {
+            for (let k = -2; k <= 2; k++) {
+                // 边缘的树叶减少
+                if ((i === -2 || i === 2) && (k === -2 || k === 2)) continue;
+                
+                if (!(i === 0 && k === 0)) { // 避免树干位置
+                    this.addBlock(x + i, leafStart, z + k, 'leaves');
+                }
+            }
+        }
+        
+        // 第二层树叶（较小）
+        for (let i = -1; i <= 1; i++) {
+            for (let k = -1; k <= 1; k++) {
+                if (!(i === 0 && k === 0)) {
+                    this.addBlock(x + i, leafStart + 1, z + k, 'leaves');
+                }
+            }
+        }
+        
+        // 顶层
+        this.addBlock(x, leafStart + 2, z, 'leaves');
+        
+        this.trees.push({
+            position: {x: x, y: y, z: z},
+            height: treeHeight
+        });
+    }
+    
+    generateNPC(x, y, z, name = 'NPC') {
+        // 创建一个简单的NPC（用方块表示）
+        const npcGroup = new THREE.Group();
+        
+        // NPC身体
+        const bodyGeometry = new THREE.BoxGeometry(0.5, 1, 0.5);
+        const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+        const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+        body.position.set(x, y + 1, z);
+        npcGroup.add(body);
+        
+        // NPC头部
+        const headGeometry = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+        const headMaterial = new THREE.MeshLambertMaterial({ color: 0xFFD700 });
+        const head = new THREE.Mesh(headGeometry, headMaterial);
+        head.position.set(x, y + 2, z);
+        npcGroup.add(head);
+        
+        // NPC名字标签
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = 256;
+        canvas.height = 128;
+        context.fillStyle = 'white';
+        context.font = '20px Arial';
+        context.textAlign = 'center';
+        context.fillText(name, canvas.width / 2, canvas.height / 2);
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        const labelMaterial = new THREE.SpriteMaterial({ map: texture });
+        const label = new THREE.Sprite(labelMaterial);
+        label.position.set(x, y + 3, z);
+        label.scale.set(2, 1, 1);
+        npcGroup.add(label);
+        
+        this.scene.add(npcGroup);
+        
+        this.npcs.push({
+            position: {x: x, y: y, z: z},
+            name: name,
+            group: npcGroup,
+            targetPosition: {x: x, y: y, z: z}, // 目标移动位置
+            moving: false
+        });
+    }
+    
     onWindowResize() {
         this.camera.aspect = window.innerWidth / window.innerHeight;
         this.camera.updateProjectionMatrix();
@@ -386,6 +641,8 @@ class MinecraftGame {
         requestAnimationFrame(() => this.gameLoop());
         
         this.updatePlayer();
+        this.updateThirdPersonCamera(); // 更新第三人称视角
+        this.updateNPCs(); // 更新NPC行为
         this.renderer.render(this.scene, this.camera);
     }
 }
